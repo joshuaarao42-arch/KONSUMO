@@ -5,6 +5,7 @@ so the dashboard runs with only pandas/numpy installed.
 """
 
 import json
+import math
 import os
 import re
 import urllib.error
@@ -191,7 +192,7 @@ def api_quote(p, q, form, db, user_id):
     body = form.get("_json") or {}
     try:
         amount = float(body.get("amount"))
-        if amount <= 0:
+        if not math.isfinite(amount) or amount <= 0:
             raise ValueError
     except (TypeError, ValueError):
         return json_response({"error": "amount must be a positive number"}, 400)

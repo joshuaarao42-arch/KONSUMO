@@ -43,6 +43,10 @@ def _cost_cell(currency,cost):
     """Older edits could save an empty cost; show a dash instead of failing."""
     return "—" if cost is None else f"{currency} {cost:.2f}"
 
+def error_page(message,version):
+    body=_top('Notice','That did not work',message,'<a class="btn" href="/records">Back to records</a>')
+    return page('Error',body,version,'')
+
 def records_page(rows,resource,query,page_no,limit,currency,version):
     row_html=''.join(f'<tr><td>{esc(str(r["recorded_at"])[:16])}</td><td><span class="pill">{esc(r["resource"])}</span></td><td><b>{r["amount"]:.2f}</b></td><td>{_cost_cell(currency,r["cost"])}</td><td><a class="btn" href="/records/{r["id"]}/edit">Edit</a></td></tr>' for r in rows) or '<tr><td colspan="5"><div class="empty">No readings yet. Add your first one above.</div></td></tr>'
     body=_top('Data','Meter readings','Review and manage your consumption history.','<a class="btn primary" href="/records/new">＋ Add reading</a>')+f'<div class="card"><table><thead><tr><th>Date</th><th>Resource</th><th>Amount</th><th>Cost</th><th></th></tr></thead><tbody>{row_html}</tbody></table></div>'
