@@ -1,18 +1,22 @@
+import math
 from datetime import datetime
 from .config import TARIFFS
 from .database import connect, init_db
 class ValidationError(ValueError): pass
 class LookupError(ValueError): pass
-def _validate(resource,recorded_at,amount):
+def _validate(resource,recorded_at,amount,cost=None):
     if resource not in TARIFFS: raise ValidationError("resource must be electricity or water")
     try: datetime.fromisoformat(str(recorded_at).replace("Z","+00:00"))
     except ValueError: raise ValidationError("recorded_at must be a valid date")
     try:
-        if float(amount)<=0: raise ValueError
+        if not math.isfinite(float(amount)) or float(amount)<=0: raise ValueError
     except (TypeError,ValueError): raise ValidationError("amount must be a number greater than zero")
+    try:
+        if cost is not None and (not math.isfinite(float(cost)) or float(cost)<0): raise ValueError
+    except (TypeError,ValueError): raise ValidationError("cost must be zero or a positive number")
 def add_record(resource,recorded_at,amount,cost=None,notes="",db_path=None,user_id=None):
     if user_id is None: raise ValidationError("An authenticated account is required.")
-    init_db(db_path); _validate(resource,recorded_at,amount)
+    init_db(db_path); _validate(resource,recorded_at,amount,cost)
     from .analytics import tiered_cost
     with connect(db_path) as c:
         cur=c.execute("INSERT INTO consumption(user_id,resource,recorded_at,amount,cost,notes) VALUES (?,?,?,?,?,?) RETURNING id",(user_id,resource,str(recorded_at),float(amount),cost if cost is not None else tiered_cost(float(amount),resource),notes or ""))
@@ -33,7 +37,7 @@ def list_records(resource=None,limit=None,offset=0,db_path=None,user_id=None):
     with connect(db_path) as c: return [dict(r) for r in c.execute(sql,args).fetchall()]
 def update_record(record_id,db_path=None,user_id=None,**fields):
     if get_record(record_id,db_path,user_id) is None: raise LookupError("record not found")
-    _validate(fields["resource"],fields["recorded_at"],fields["amount"])
+    _validate(fields["resource"],fields["recorded_at"],fields["amount"],fields.get("cost"))
     cost=fields.get("cost")
     if cost is None:  # Blank cost means "estimate it", the same as add_record.
         from .analytics import tiered_cost
