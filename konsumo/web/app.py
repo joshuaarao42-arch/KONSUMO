@@ -69,11 +69,8 @@ def page_records(p, q, form, db, user_id):
     page_no = _page_number(q)
     limit = 25
     rows = list_records(resource=resource, limit=limit,
-                        offset=(page_no - 1) * limit, db_path=db, user_id=user_id)
-    if query:
-        rows = [r for r in rows
-                if query.lower() in (r["notes"] or "").lower()
-                or query in str(r["recorded_at"])]
+                        offset=(page_no - 1) * limit, db_path=db, user_id=user_id,
+                        search=query.strip())
     return Response(views.records_page(rows, resource, query, page_no, limit,
                                        CURRENCY, __version__))
 
