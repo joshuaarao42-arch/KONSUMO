@@ -36,6 +36,7 @@ The project combines a lightweight web dashboard, a SQLite database, analytics m
 - Add electricity and water meter readings with a date, amount, and optional notes.
 - Review recorded consumption in the records page.
 - Edit and delete existing readings.
+- Download the readings that match the current search as a CSV file.
 - Store readings locally in SQLite.
 
 ### Tariff-based cost estimation

@@ -48,9 +48,9 @@ def error_page(message,version):
     body=_top('Notice','That did not work',message,'<a class="btn" href="/records">Back to records</a>')
     return page('Error',body,version,'')
 
-def _records_url(resource,query,page_no):
+def _records_url(resource,query,page_no,path='/records'):
     params={k:v for k,v in (('q',query),('resource',resource),('page',page_no if page_no>1 else None)) if v}
-    return esc('/records'+('?'+urlencode(params) if params else ''))
+    return esc(path+('?'+urlencode(params) if params else ''))
 
 def records_page(rows,resource,query,page_no,limit,currency,version,has_next=False):
     if rows: row_html=''.join(f'<tr><td>{esc(str(r["recorded_at"])[:16])}</td><td><span class="pill">{esc(r["resource"])}</span></td><td><b>{r["amount"]:.2f}</b></td><td>{_cost_cell(currency,r["cost"])}</td><td><a class="btn" href="/records/{r["id"]}/edit">Edit</a></td></tr>' for r in rows)
@@ -60,8 +60,8 @@ def records_page(rows,resource,query,page_no,limit,currency,version,has_next=Fal
     search=f'<form method="get" action="/records" role="search" class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;margin-bottom:18px"><div class="field"><label for="q">Search notes or dates</label><input id="q" name="q" type="search" maxlength="100" value="{esc(query)}" placeholder="e.g. guests or 2026-01"></div><div class="field"><label for="resource">Resource</label><select id="resource" name="resource">{options}</select></div><div><button class="btn primary" type="submit" style="font:inherit;font-weight:700;cursor:pointer">Search</button></div></form>'
     previous=f'<a class="btn" rel="prev" href="{_records_url(resource,query,page_no-1)}">← Newer</a>' if page_no>1 else '<span></span>'
     following=f'<a class="btn" rel="next" href="{_records_url(resource,query,page_no+1)}">Older →</a>' if has_next else '<span></span>'
-    pager=f'<nav class="head" style="margin:18px 0 0" aria-label="Pages">{previous}<span class="label">Page {page_no}</span>{following}</nav>' if page_no>1 or has_next else ''
-    body=_top('Data','Meter readings','Review and manage your consumption history.','<a class="btn primary" href="/records/new">＋ Add reading</a>')+f'<div class="card">{search}<table><thead><tr><th>Date</th><th>Resource</th><th>Amount</th><th>Cost</th><th></th></tr></thead><tbody>{row_html}</tbody></table>{pager}</div>'
+    pager=f'<nav class="head" style="margin:18px 0 0" aria-label="Pages">{previous}<span class="label">Page {page_no}</span>{following}</nav>' if page_no>1 or has_next else ''; export=f'<a class="btn" href="{_records_url(resource,query,1,"/records/export")}" style="margin-top:18px" download>Download CSV</a>' if rows else ''
+    body=_top('Data','Meter readings','Review and manage your consumption history.','<a class="btn primary" href="/records/new">＋ Add reading</a>')+f'<div class="card">{search}<table><thead><tr><th>Date</th><th>Resource</th><th>Amount</th><th>Cost</th><th></th></tr></thead><tbody>{row_html}</tbody></table>{pager}{export}</div>'
     return page('Records',body,version,'/records')
 
 def record_form_page(record,currency,version):

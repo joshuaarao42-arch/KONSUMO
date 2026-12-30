@@ -4,6 +4,8 @@ Routing, form parsing, HTML pages and JSON API are all served by http.server,
 so the dashboard runs with only pandas/numpy installed.
 """
 
+import csv
+import io
 import json
 import math
 import os
@@ -24,6 +26,7 @@ from .auth import AuthError, authenticate, create_session, create_user, delete_s
 from http.cookies import SimpleCookie
 
 RESOURCES = ("electricity", "water")
+UNITS = {"electricity": "kWh", "water": "m³"}
 
 
 class Response:
@@ -64,11 +67,15 @@ def _page_number(q):
         return 1
 
 
-def page_records(p, q, form, db, user_id):
+def _record_filters(q):
     resource = (q.get("resource") or [""])[0] or None
     if resource not in RESOURCES:
         resource = None
-    query = (q.get("q") or [""])[0].strip()[:100]
+    return resource, (q.get("q") or [""])[0].strip()[:100]
+
+
+def page_records(p, q, form, db, user_id):
+    resource, query = _record_filters(q)
     page_no = _page_number(q)
     limit = 25
     # Ask for one extra row to know whether there is a next page.
@@ -77,6 +84,30 @@ def page_records(p, q, form, db, user_id):
                         search=query)
     return Response(views.records_page(rows[:limit], resource, query, page_no, limit,
                                        CURRENCY, __version__, has_next=len(rows) > limit))
+
+
+def _csv_text(value):
+    """Stop a spreadsheet from running a note such as "=1+1" as a formula."""
+    text = str(value or "")
+    return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+
+def export_records(p, q, form, db, user_id):
+    """Download every reading that matches the current search, not just one page."""
+    resource, query = _record_filters(q)
+    rows = list_records(resource=resource, db_path=db, user_id=user_id, search=query)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Date", "Resource", "Amount", "Unit", f"Cost ({CURRENCY})", "Notes"])
+    for r in rows:
+        writer.writerow([str(r["recorded_at"]).replace("T", " "), r["resource"], r["amount"],
+                         UNITS[r["resource"]], "" if r["cost"] is None else f'{r["cost"]:.2f}',
+                         _csv_text(r["notes"])])
+    # The byte order mark makes Excel read ñ and m³ correctly.
+    return Response("\ufeff" + out.getvalue(), content_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": 'attachment; filename="konsumo-readings.csv"',
+        "Cache-Control": "no-store",
+    })
 
 
 def page_record_new(p, q, form, db, user_id):
@@ -315,6 +346,7 @@ def static_css(p, q, form, db, user_id):
 ROUTES = [
     ("GET",  r"^/$",                     page_dashboard),
     ("GET",  r"^/records$",              page_records),
+    ("GET",  r"^/records/export$",       export_records),
     ("GET",  r"^/records/new$",          page_record_new),
     ("POST", r"^/records/new$",          save_record_new),
     ("GET",  r"^/records/(\d+)/edit$",   page_record_edit),
