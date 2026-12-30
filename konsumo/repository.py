@@ -23,11 +23,16 @@ def get_record(record_id,db_path=None,user_id=None):
     with connect(db_path) as c:
         r=c.execute("SELECT * FROM consumption WHERE id=? AND user_id=?",(record_id,user_id)).fetchone()
         return dict(r) if r else None
-def list_records(resource=None,limit=None,offset=0,db_path=None,user_id=None):
+def list_records(resource=None,limit=None,offset=0,db_path=None,user_id=None,search=""):
     init_db(db_path)
     if user_id is None: return []
     clauses=["user_id=?"]; args=[user_id]
     if resource: clauses.append("resource=?"); args.append(resource)
+    if search:
+        # "!" escapes LIKE wildcards so "50%" finds that exact text.
+        like=search.lower().replace("!","!!").replace("%","!%").replace("_","!_")
+        clauses.append("(LOWER(COALESCE(notes,'')) LIKE ? ESCAPE '!' OR recorded_at LIKE ? ESCAPE '!')")
+        args += [f"%{like}%"]*2
     sql="SELECT * FROM consumption WHERE "+" AND ".join(clauses)+" ORDER BY recorded_at DESC,id DESC"
     if limit is not None: sql+=" LIMIT ? OFFSET ?"; args += [limit,offset]
     with connect(db_path) as c: return [dict(r) for r in c.execute(sql,args).fetchall()]
