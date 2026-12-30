@@ -66,14 +66,17 @@ def _page_number(q):
 
 def page_records(p, q, form, db, user_id):
     resource = (q.get("resource") or [""])[0] or None
-    query = (q.get("q") or [""])[0]
+    if resource not in RESOURCES:
+        resource = None
+    query = (q.get("q") or [""])[0].strip()[:100]
     page_no = _page_number(q)
     limit = 25
-    rows = list_records(resource=resource, limit=limit,
+    # Ask for one extra row to know whether there is a next page.
+    rows = list_records(resource=resource, limit=limit + 1,
                         offset=(page_no - 1) * limit, db_path=db, user_id=user_id,
-                        search=query.strip())
-    return Response(views.records_page(rows, resource, query, page_no, limit,
-                                       CURRENCY, __version__))
+                        search=query)
+    return Response(views.records_page(rows[:limit], resource, query, page_no, limit,
+                                       CURRENCY, __version__, has_next=len(rows) > limit))
 
 
 def page_record_new(p, q, form, db, user_id):
