@@ -34,8 +34,12 @@ def list_records(resource=None,limit=None,offset=0,db_path=None,user_id=None):
 def update_record(record_id,db_path=None,user_id=None,**fields):
     if get_record(record_id,db_path,user_id) is None: raise LookupError("record not found")
     _validate(fields["resource"],fields["recorded_at"],fields["amount"])
+    cost=fields.get("cost")
+    if cost is None:  # Blank cost means "estimate it", the same as add_record.
+        from .analytics import tiered_cost
+        cost=tiered_cost(float(fields["amount"]),fields["resource"])
     with connect(db_path) as c:
-        c.execute("""UPDATE consumption SET resource=?,recorded_at=?,amount=?,cost=?,notes=? WHERE id=? AND user_id=?""",(fields["resource"],str(fields["recorded_at"]),float(fields["amount"]),fields.get("cost"),fields.get("notes",""),record_id,user_id))
+        c.execute("""UPDATE consumption SET resource=?,recorded_at=?,amount=?,cost=?,notes=? WHERE id=? AND user_id=?""",(fields["resource"],str(fields["recorded_at"]),float(fields["amount"]),cost,fields.get("notes",""),record_id,user_id))
 def delete_record(record_id,db_path=None,user_id=None):
     if user_id is None: raise LookupError("record not found")
     with connect(db_path) as c:

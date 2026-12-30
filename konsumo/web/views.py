@@ -39,8 +39,12 @@ def dashboard_page(cards, forecasts, anom, currency, version, username=''):
     body=_top('Overview',f'Good to see you, {username or "there"}','A clear view of your household consumption.','<a class="btn primary" href="/records/new">＋ Add reading</a>')+stats+f'<section class="grid two"><div class="card"><div class="head"><h2>Resource overview</h2><span class="label">Current history</span></div><div class="grid" style="grid-template-columns:1fr 1fr">{resources}</div></div><div class="card"><div class="head"><h2>Quick actions</h2></div><ul class="list"><li><a href="/records/new">＋ Record a new meter reading</a></li><li><a href="/forecast">◌ View your 30-day forecast</a></li><li><a href="/anomalies">△ Review unusual usage</a></li><li><a href="/recommendations">✦ Get saving recommendations</a></li></ul></div></section>'
     return page('Dashboard',body,version,'/')
 
+def _cost_cell(currency,cost):
+    """Older edits could save an empty cost; show a dash instead of failing."""
+    return "—" if cost is None else f"{currency} {cost:.2f}"
+
 def records_page(rows,resource,query,page_no,limit,currency,version):
-    row_html=''.join(f'<tr><td>{esc(str(r["recorded_at"])[:16])}</td><td><span class="pill">{esc(r["resource"])}</span></td><td><b>{r["amount"]:.2f}</b></td><td>{currency} {r["cost"]:.2f}</td><td><a class="btn" href="/records/{r["id"]}/edit">Edit</a></td></tr>' for r in rows) or '<tr><td colspan="5"><div class="empty">No readings yet. Add your first one above.</div></td></tr>'
+    row_html=''.join(f'<tr><td>{esc(str(r["recorded_at"])[:16])}</td><td><span class="pill">{esc(r["resource"])}</span></td><td><b>{r["amount"]:.2f}</b></td><td>{_cost_cell(currency,r["cost"])}</td><td><a class="btn" href="/records/{r["id"]}/edit">Edit</a></td></tr>' for r in rows) or '<tr><td colspan="5"><div class="empty">No readings yet. Add your first one above.</div></td></tr>'
     body=_top('Data','Meter readings','Review and manage your consumption history.','<a class="btn primary" href="/records/new">＋ Add reading</a>')+f'<div class="card"><table><thead><tr><th>Date</th><th>Resource</th><th>Amount</th><th>Cost</th><th></th></tr></thead><tbody>{row_html}</tbody></table></div>'
     return page('Records',body,version,'/records')
 
