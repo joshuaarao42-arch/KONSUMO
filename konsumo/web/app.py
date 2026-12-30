@@ -55,10 +55,18 @@ def page_dashboard(p, q, form, db, user_id):
     return Response(views.dashboard_page(cards, forecasts, anom, CURRENCY, __version__, username))
 
 
+def _page_number(q):
+    """Read ?page= safely; anything unusable means the first page."""
+    try:
+        return min(max(1, int((q.get("page") or ["1"])[0])), 1_000_000)
+    except ValueError:
+        return 1
+
+
 def page_records(p, q, form, db, user_id):
     resource = (q.get("resource") or [""])[0] or None
     query = (q.get("q") or [""])[0]
-    page_no = max(1, int((q.get("page") or ["1"])[0]))
+    page_no = _page_number(q)
     limit = 25
     rows = list_records(resource=resource, limit=limit,
                         offset=(page_no - 1) * limit, db_path=db, user_id=user_id)
